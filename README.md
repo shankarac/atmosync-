@@ -71,8 +71,32 @@ Pricing values are simulated sample data for project demonstration and are not v
 - Predictive analytics for transportation risk.
 - Advanced dashboard features.
 
+## Week 3 — Marts, spoilage arbitrage, and the decision board
+
+Week 3 turned the cleaned sensor stream into the tables the business reads. dbt builds a container-status mart, one latest row per container, and an incremental route-history mart, one row per reading. The route history only merges readings at or after the latest timestamp, so the hourly load does not rebuild the whole table.
+
+The spoilage-arbitrage models were finished on top of those marts.
+
+- A container starts with 36 saleable hours. Time inside the safe band burns one hour of shelf per hour on the road. Heat, a humidity spike, and hard vibration burn it faster.
+- Road distance comes from the market-distance seed, in both directions, plus a zero-kilometre row for staying put.
+- A market is reachable only when a truck at 45 km/h arrives before the shelf runs out.
+- Margin is the candidate price minus the origin price, minus freight of 0.02 INR per kg per km.
+- The recommendation is the reachable market with the best margin. A safe or warning container stays on MONITOR. An at-risk container is KEEP when the booked market is already the best price, and REROUTE otherwise.
+
+The safe band is 4–7°C, 85–95% humidity, and vibration at or under 4. Humidity above 95% and at or under 98% is a warning: the shelf clock speeds up, but the load is not rerouted. Temperature outside 4–7°C, humidity under 85% or above 98%, and vibration above 4 are an immediate risk.
+
+Checked against the three fleet scenarios:
+
+| Container | Scenario | Result |
+|---|---|---|
+| AV0001 | Humidity 97.4%. Mumbai is still reachable. | WARNING. Stay on the booked market. |
+| AV0002 | 7.6°C. Delhi is 34.9 hours away and 33.5 hours of shelf remain. | RISK. Reroute to Bangalore. Gain 40.0 INR/kg. |
+| AV0003 | Humidity 98.2%. Chennai is reachable but loses money. | RISK. Reroute to Bangalore. Gain 41.9 INR/kg. |
+
+Superset reads these marts. The operations dashboard shows container status, route history, and prices. The spoilage-arbitrage dashboard shows booked containers, at-risk containers, reroutes, and margin recovered (81.9 INR/kg if both reroutes are taken), then the opportunity table. Both dashboards are public. No login was created.
+
 ## Project Status
-Week 2 Development Completed.
+Week 3 Development Completed.
 
 ## Team
 Developed as a team project.
