@@ -1,0 +1,6 @@
+streamlit
+pandas
+plotly
+kafka-python
+streamlit-autorefresh
+snowflake-connector-python

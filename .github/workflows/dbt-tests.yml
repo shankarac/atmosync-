@@ -1,0 +1,76 @@
+name: dbt tests
+
+on:
+  pull_request:
+
+concurrency:
+  group: dbt-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dbt-test:
+    name: dbt build and warehouse monitor
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: atmosync_dbt
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+      SNOWFLAKE_PASSWORD: ${{ secrets.SNOWFLAKE_PASSWORD }}
+      SNOWFLAKE_WAREHOUSE: ${{ secrets.SNOWFLAKE_WAREHOUSE != '' && secrets.SNOWFLAKE_WAREHOUSE || 'COMPUTE_WH' }}
+      SNOWFLAKE_DATABASE: ATMOSYNC_DB
+      SNOWFLAKE_SCHEMA: CI_PR_${{ github.event.pull_request.number }}
+      DBT_PROFILES_DIR: ${{ runner.temp }}/dbt
+      MAX_QUERY_SECONDS: "180"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dbt
+        run: python -m pip install "dbt-snowflake>=1.8,<2"
+
+      - name: Require Snowflake credentials
+        run: |
+          test -n "$SNOWFLAKE_ACCOUNT" || { echo "Set the SNOWFLAKE_ACCOUNT secret."; exit 1; }
+          test -n "$SNOWFLAKE_USER" || { echo "Set the SNOWFLAKE_USER secret."; exit 1; }
+          test -n "$SNOWFLAKE_PASSWORD" || { echo "Set the SNOWFLAKE_PASSWORD secret."; exit 1; }
+
+      - name: Configure dbt profile
+        run: |
+          mkdir -p "$DBT_PROFILES_DIR"
+          cp ci/profiles.yml "$DBT_PROFILES_DIR/profiles.yml"
+
+      - name: Record CI start
+        run: echo "CI_START=$(date -u +'%Y-%m-%d %H:%M:%S')" >> "$GITHUB_ENV"
+
+      - name: Run dbt tests
+        id: dbt-build
+        run: |
+          dbt deps
+          dbt build --select +mv_at_risk_reroutes +mv_route_sensor_history
+
+      - name: Monitor query performance and warehouse cost
+        if: always() && steps.dbt-build.outcome != 'skipped'
+        run: python scripts/monitor_snowflake.py
+
+      - name: Drop pull request schema
+        if: always() && steps.dbt-build.outcome != 'skipped'
+        run: dbt run-operation drop_ci_schema
+
+      - name: Upload dbt logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbt-logs-pr-${{ github.event.pull_request.number }}
+          path: atmosync_dbt/logs
+          if-no-files-found: ignore

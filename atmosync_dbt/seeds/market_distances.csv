@@ -1,0 +1,11 @@
+origin_market,destination_market,distance_km
+Bangalore,Chennai,346
+Bangalore,Delhi,2150
+Bangalore,Hyderabad,569
+Bangalore,Mumbai,981
+Chennai,Delhi,2180
+Chennai,Hyderabad,627
+Chennai,Mumbai,1336
+Delhi,Hyderabad,1570
+Delhi,Mumbai,1419
+Hyderabad,Mumbai,710

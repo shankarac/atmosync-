@@ -1,0 +1,93 @@
+version: 2
+
+models:
+  - name: mv_at_risk_reroutes
+    description: >
+      Materialized view of the at-risk reroute rows. The scheduled alert
+      reads this instead of scanning the full arbitrage mart. On Snowflake
+      it is clustered by CONTAINER_ID and Snowflake keeps it current as the
+      mart changes.
+    columns:
+      - name: CONTAINER_ID
+        description: At-risk container. One row per container.
+        tests: [not_null, unique]
+      - name: COMMODITY
+        description: Commodity on the container.
+      - name: ORIGIN
+        description: Origin market.
+      - name: DESTINATION
+        description: Booked destination.
+      - name: ROUTE
+        description: Booked route.
+      - name: STATUS
+        description: Always RISK. The view filters out every other status.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['RISK']
+      - name: IS_AT_RISK
+        description: True for every row in this view.
+      - name: LAST_RECORDED_AT
+        description: Timestamp of the latest reading.
+      - name: TEMPERATURE
+        description: Temperature of the latest reading.
+      - name: HUMIDITY
+        description: Humidity of the latest reading.
+      - name: VIBRATION
+        description: Vibration of the latest reading.
+      - name: TIME_TO_SPOILAGE_HOURS
+        description: Hours of shelf life still left.
+      - name: HOURS_TO_DESTINATION
+        description: Hours to the booked destination at 45 km/h.
+      - name: DESTINATION_IS_REACHABLE
+        description: True when the booked destination is inside the remaining shelf life.
+      - name: RECOMMENDED_MARKET
+        description: Reachable market with the best margin.
+        tests: [not_null]
+      - name: DISTANCE_TO_RECOMMENDED_MARKET_KM
+        description: Road kilometres to the recommended market.
+      - name: HOURS_TO_RECOMMENDED_MARKET
+        description: Hours to the recommended market.
+      - name: ARBITRAGE_MARGIN_PER_KG
+        description: Margin per kilogram at the recommended market.
+      - name: MARGIN_GAIN_PER_KG
+        description: Recommended margin minus the booked-destination margin.
+      - name: RECOMMENDED_ACTION
+        description: KEEP or REROUTE. MONITOR rows are excluded.
+        tests: [not_null]
+      - name: CURRENCY
+        description: Price currency.
+
+  - name: mv_route_sensor_history
+    description: >
+      Narrow materialized view of the route history columns used by sensor
+      charts. Price columns stay on the mart. On Snowflake it is clustered
+      by RECORDED_AT, CONTAINER_ID.
+    columns:
+      - name: ROUTE_EVENT_ID
+        description: Container id and reading timestamp.
+        tests: [not_null, unique]
+      - name: CONTAINER_ID
+        description: Container that produced the reading.
+        tests: [not_null]
+      - name: ORIGIN
+        description: Origin market.
+      - name: DESTINATION
+        description: Booked destination.
+      - name: ROUTE
+        description: Origin and destination written as "Origin -> Destination".
+      - name: RECORDED_AT
+        description: Timestamp of the reading.
+        tests: [not_null]
+      - name: TEMPERATURE
+        description: Temperature in degrees Celsius.
+      - name: HUMIDITY
+        description: Relative humidity percent.
+      - name: VIBRATION
+        description: Vibration reading.
+      - name: STATUS
+        description: SAFE, RISK, WARNING, or UNKNOWN.
+        tests: [not_null]
+      - name: TRANSPORT_STATUS
+        description: Movement state at the reading.

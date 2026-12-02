@@ -1,0 +1,76 @@
+version: 2
+
+models:
+  - name: stg_avocado_iot
+    description: >
+      Cleaned sensor readings. Rows with no container or timestamp are dropped.
+      Text is trimmed, and temperature, humidity, vibration, and the timestamp
+      are cast with the portable macros.
+    columns:
+      - name: CONTAINER_ID
+        description: Trimmed container identifier.
+        tests: [not_null]
+      - name: COMMODITY
+        description: Commodity in title case.
+        tests: [not_null]
+      - name: TEMPERATURE
+        description: Temperature in degrees Celsius.
+        tests: [not_null]
+      - name: HUMIDITY
+        description: Relative humidity percent.
+        tests: [not_null]
+      - name: VIBRATION
+        description: Vibration reading.
+        tests: [not_null]
+      - name: STATUS
+        description: >
+          SAFE inside 4–7°C, 85–95% humidity, and vibration at or under 4.
+          WARNING when humidity is above 95 and at or under 98.
+          RISK when temperature is outside 4–7°C, humidity is under 85 or above 98,
+          or vibration is above 4. Recomputed from the reading.
+      - name: RECORDED_AT
+        description: Timestamp of the reading.
+        tests: [not_null]
+      - name: ORIGIN
+        description: Trimmed origin market.
+      - name: DESTINATION
+        description: Trimmed booked destination.
+      - name: TRANSPORT_STATUS
+        description: Uppercased movement state.
+
+  - name: int_avocado_analytics
+    description: >
+      One reading with the latest origin-market price on or before that
+      reading. On Snowflake the table is clustered by CONTAINER_ID, RECORDED_AT.
+    columns:
+      - name: CONTAINER_ID
+        description: Container that produced the reading.
+        tests: [not_null]
+      - name: COMMODITY
+        description: Commodity on the reading.
+      - name: TEMPERATURE
+        description: Temperature in degrees Celsius.
+        tests: [not_null]
+      - name: HUMIDITY
+        description: Relative humidity percent.
+      - name: VIBRATION
+        description: Vibration reading.
+      - name: STATUS
+        description: Status carried from staging.
+      - name: RECORDED_AT
+        description: Timestamp of the reading.
+      - name: ORIGIN
+        description: Origin market, used to match the price.
+      - name: DESTINATION
+        description: Booked destination market.
+      - name: TRANSPORT_STATUS
+        description: Movement state at the reading.
+      - name: MARKET
+        description: Market the matched price belongs to. Same as the origin when a price exists.
+      - name: PRICE_PER_KG
+        description: Latest origin price per kilogram on or before the reading date.
+        tests: [not_null]
+      - name: CURRENCY
+        description: Currency of the matched price.
+      - name: PRICE_DATE
+        description: Date of the matched price row.

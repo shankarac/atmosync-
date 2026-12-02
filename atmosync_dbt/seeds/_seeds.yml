@@ -1,0 +1,31 @@
+version: 2
+
+seeds:
+  - name: avocado_pricing
+    description: >
+      Sample wholesale avocado prices by market and day. These are demonstration
+      values, not a live market feed. The latest date per market is the price
+      used for margin.
+    columns:
+      - name: commodity
+        description: Commodity name.
+      - name: market
+        description: Market the price applies to.
+      - name: price_per_kg
+        description: Wholesale price per kilogram.
+      - name: currency
+        description: Price currency. Current rows are INR.
+      - name: recorded_date
+        description: Day the price was recorded.
+
+  - name: market_distances
+    description: >
+      Road kilometres for one direction of each market pair. int_market_distance
+      adds the reverse direction and a zero-kilometre row for staying put.
+    columns:
+      - name: origin_market
+        description: Start of the road pair.
+      - name: destination_market
+        description: End of the road pair.
+      - name: distance_km
+        description: Road distance in kilometres.

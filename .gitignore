@@ -1,0 +1,14 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.env
+.streamlit/secrets.toml
+superset/
+superset_new/
+*.log
+dbt_packages/
+target/
+logs/
+orchestration/.run/
+.DS_Store

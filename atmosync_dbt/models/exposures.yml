@@ -1,0 +1,54 @@
+version: 2
+
+exposures:
+  - name: hourly_dbt_schedule
+    type: application
+    maturity: high
+    description: >
+      Member 1's hourly job. GitHub Actions workflow "dbt schedule" and the
+      Airflow DAG atmosync_dbt_schedule both build these models at minute 15,
+      then generate this documentation site. The runbook is
+      orchestration/SCHEDULING.md.
+    depends_on:
+      - ref('mv_at_risk_reroutes')
+      - ref('mv_route_sensor_history')
+      - ref('mart_spoilage_arbitrage')
+    owner:
+      name: Member 1
+      email: member1@atmosync.example
+
+  - name: operations_dashboard
+    type: dashboard
+    maturity: high
+    url: http://localhost:8088/superset/dashboard/atmosync-avocado-pricing/
+    description: Container status, route history, and market prices on the operations dashboard.
+    depends_on:
+      - ref('mart_container_status')
+      - ref('mart_route_history')
+      - ref('avocado_pricing')
+    owner:
+      name: AtmoSync
+      email: member1@atmosync.example
+
+  - name: spoilage_arbitrage_dashboard
+    type: dashboard
+    maturity: high
+    url: http://localhost:8088/superset/dashboard/atmosync-arbitrage/
+    description: At-risk containers and the market each one should be sent to.
+    depends_on:
+      - ref('mart_spoilage_arbitrage')
+    owner:
+      name: AtmoSync
+      email: member1@atmosync.example
+
+  - name: at_risk_alert
+    type: application
+    maturity: high
+    description: >
+      Member 5's Slack and email alert. It reads mv_at_risk_reroutes after
+      Member 1's schedule finishes.
+    depends_on:
+      - ref('mv_at_risk_reroutes')
+    owner:
+      name: Member 5
+      email: member5@atmosync.example

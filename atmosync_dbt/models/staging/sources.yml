@@ -1,0 +1,34 @@
+version: 2
+
+sources:
+  - name: avocado_raw
+    database: "{{ env_var('ATMOSYNC_SOURCE_DATABASE', 'ATMOSYNC_DB') }}"
+    schema: "{{ env_var('ATMOSYNC_SOURCE_SCHEMA', 'ATMOSYNC_DB_RAW') }}"
+    description: >
+      Kafka landing zone in ATMOSYNC_DB.ATMOSYNC_DB_RAW. The scheduled
+      production run clusters AVOCADO_SENSOR_DATA by (CONTAINER_ID, RECORDED_AT).
+      Pull-request builds do not alter this table.
+    tables:
+      - name: avocado_sensor_data
+        description: One raw sensor message per container reading, inserted by the Kafka consumer.
+        columns:
+          - name: CONTAINER_ID
+            description: Container identifier, for example AV0001.
+          - name: COMMODITY
+            description: Commodity name. The current stream is avocado.
+          - name: TEMPERATURE
+            description: Reading temperature in degrees Celsius.
+          - name: HUMIDITY
+            description: Relative humidity percent.
+          - name: VIBRATION
+            description: Vibration reading. Values above 4 are out of band.
+          - name: STATUS
+            description: Producer status. Staging re-derives SAFE, RISK, WARNING, or UNKNOWN.
+          - name: RECORDED_AT
+            description: Timestamp of the reading.
+          - name: ORIGIN
+            description: Market the container left.
+          - name: DESTINATION
+            description: Market the container is booked to.
+          - name: TRANSPORT_STATUS
+            description: Movement state reported with the reading.

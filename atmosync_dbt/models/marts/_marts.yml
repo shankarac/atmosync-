@@ -1,0 +1,99 @@
+version: 2
+
+models:
+  - name: mart_route_history
+    description: >
+      One sensor reading per container stop. Incremental. On Snowflake it is
+      clustered by RECORDED_AT, CONTAINER_ID so the hourly load prunes older
+      micro-partitions. Sensor charts should read mv_route_sensor_history.
+    columns:
+      - name: ROUTE_EVENT_ID
+        description: Container id and reading timestamp. Merge key for the incremental load.
+        tests: [not_null, unique]
+      - name: CONTAINER_ID
+        description: Container that produced the reading.
+        tests: [not_null]
+      - name: COMMODITY
+        description: Commodity on the reading.
+      - name: ORIGIN
+        description: Market the container left.
+      - name: DESTINATION
+        description: Market the container is booked to.
+      - name: ROUTE
+        description: Origin and destination written as "Origin -> Destination".
+        tests: [not_null]
+      - name: RECORDED_AT
+        description: Timestamp of the reading. The incremental filter keeps rows at or after the latest loaded timestamp.
+        tests: [not_null]
+      - name: TEMPERATURE
+        description: Temperature in degrees Celsius.
+      - name: HUMIDITY
+        description: Relative humidity percent.
+      - name: VIBRATION
+        description: Vibration reading.
+      - name: STATUS
+        description: >
+          SAFE inside the band, WARNING when humidity is above 95 and at or under 98,
+          RISK when temperature is outside 4–7°C, humidity is under 85 or above 98,
+          or vibration is above 4.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['SAFE', 'RISK', 'WARNING', 'UNKNOWN']
+      - name: TRANSPORT_STATUS
+        description: Movement state at the reading.
+      - name: MARKET
+        description: Market the matched origin price belongs to.
+      - name: PRICE_PER_KG
+        description: Origin price per kilogram matched to this reading.
+      - name: CURRENCY
+        description: Currency of the matched price.
+      - name: PRICE_DATE
+        description: Date of the matched price row.
+
+  - name: mart_container_status
+    description: >
+      Latest reading for each container, plus how many readings and how many
+      of those were RISK. One row per container, so this table is not clustered.
+      The operations dashboard reads it for current status.
+    columns:
+      - name: CONTAINER_ID
+        description: Container identifier. One row per container.
+        tests: [not_null, unique]
+      - name: COMMODITY
+        description: Commodity on the latest reading.
+      - name: ORIGIN
+        description: Origin market on the latest reading.
+      - name: DESTINATION
+        description: Booked destination on the latest reading.
+      - name: ROUTE
+        description: Origin and destination of the latest reading.
+        tests: [not_null]
+      - name: LAST_RECORDED_AT
+        description: Timestamp of the latest reading.
+        tests: [not_null]
+      - name: TEMPERATURE
+        description: Temperature of the latest reading.
+      - name: HUMIDITY
+        description: Humidity of the latest reading.
+      - name: VIBRATION
+        description: Vibration of the latest reading.
+      - name: STATUS
+        description: Status of the latest reading.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['SAFE', 'RISK', 'WARNING', 'UNKNOWN']
+      - name: TRANSPORT_STATUS
+        description: Movement state of the latest reading.
+      - name: PRICE_PER_KG
+        description: Origin price matched to the latest reading.
+      - name: CURRENCY
+        description: Currency of that price.
+      - name: READING_COUNT
+        description: Number of readings stored for the container.
+        tests: [not_null]
+      - name: RISK_READING_COUNT
+        description: How many of those readings had status RISK.

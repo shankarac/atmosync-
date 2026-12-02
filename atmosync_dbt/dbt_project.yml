@@ -1,0 +1,63 @@
+
+# Name your project! Project names should contain only lowercase characters
+# and underscores. A good package name should reflect your organization's
+# name or the intended use of these models
+name: 'atmosync_dbt'
+version: '1.0.0'
+
+# This setting configures which "profile" dbt uses for this project.
+profile: 'atmosync_dbt'
+
+# These configurations specify where dbt should look for different types of files.
+# The `model-paths` config, for example, states that models in this project can be
+# found in the "models/" directory. You probably won't need to change these!
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:         # directories to be removed by `dbt clean`
+  - "target"
+  - "dbt_packages"
+
+
+# Configuring models
+# Full documentation: https://docs.getdbt.com/docs/configuring-models
+
+# In this example config, we tell dbt to build all models in the example/
+# directory as views. These settings can be overridden in the individual model
+# files using the `{{ config(...) }}` macro.
+vars:
+  temp_min: 4
+  temp_max: 7
+  humidity_min: 85
+  humidity_max: 95
+  humidity_risk_max: 98
+  vibration_max: 4
+  base_shelf_hours: 36
+  truck_speed_kmh: 45
+  freight_inr_per_kg_km: 0.02
+  heat_burn_per_degree: 0.8
+  cold_burn_per_degree: 0.5
+  wet_burn_per_point: 0.15
+  dry_burn_per_point: 0.10
+  vibration_burn_per_unit: 0.25
+
+on-run-end:
+  - "{{ apply_snowflake_clustering() }}"
+
+models:
+  atmosync_dbt:
+    +persist_docs:
+      relation: true
+      columns: true
+    example:
+      +enabled: false
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: table
+    marts:
+      +materialized: table

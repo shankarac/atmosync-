@@ -1,0 +1,203 @@
+version: 2
+
+models:
+  - name: int_time_to_spoilage
+    description: >
+      Remaining saleable hours for each container. A reading inside
+      4–7°C, 85–95% humidity, and vibration at or under 4 burns one hour
+      of a 36-hour shelf. Conditions outside that band burn the shelf faster.
+    columns:
+      - name: CONTAINER_ID
+        description: Container identifier. One row per container.
+        tests: [not_null, unique]
+      - name: COMMODITY
+        description: Commodity on the latest reading.
+      - name: ORIGIN
+        description: Origin market.
+      - name: DESTINATION
+        description: Booked destination.
+      - name: ROUTE
+        description: Origin and destination of the latest reading.
+      - name: STATUS
+        description: Latest container status.
+      - name: LAST_RECORDED_AT
+        description: Timestamp of the latest reading.
+      - name: TEMPERATURE
+        description: Temperature of the latest reading.
+      - name: HUMIDITY
+        description: Humidity of the latest reading.
+      - name: VIBRATION
+        description: Vibration of the latest reading.
+      - name: PRICE_PER_KG
+        description: Origin price on the latest reading.
+      - name: CURRENCY
+        description: Currency of that price.
+      - name: BASE_SHELF_HOURS
+        description: Starting shelf life. Fixed at 36 hours.
+      - name: SHELF_HOURS_CONSUMED
+        description: Shelf hours already burned by the readings so far.
+        tests: [not_null]
+      - name: TIME_TO_SPOILAGE_HOURS
+        description: Hours of shelf life still left. Never below zero.
+        tests: [not_null]
+
+  - name: int_market_distance
+    description: >
+      Road kilometres from an origin to every market, both directions of each
+      seeded pair, plus a zero-kilometre row for staying in the origin market.
+    columns:
+      - name: ORIGIN_MARKET
+        description: Uppercased origin market.
+        tests: [not_null]
+      - name: MARKET_KEY
+        description: Uppercased candidate market. Join key.
+        tests: [not_null]
+      - name: MARKET_NAME
+        description: Display name of the candidate market.
+      - name: DISTANCE_KM
+        description: Road kilometres from the origin to the candidate. Zero when they are the same market.
+        tests: [not_null]
+
+  - name: int_arbitrage_margin
+    description: >
+      One row per container and candidate market. Margin is the candidate
+      price minus the origin price minus freight of 0.02 INR per kg per km.
+      A market is reachable when the truck, at 45 km/h, arrives before the
+      remaining shelf life runs out.
+    columns:
+      - name: CONTAINER_ID
+        description: Container being priced.
+        tests: [not_null]
+      - name: COMMODITY
+        description: Commodity being priced.
+      - name: ORIGIN
+        description: Origin market.
+      - name: DESTINATION
+        description: Booked destination.
+      - name: ROUTE
+        description: Booked route.
+      - name: STATUS
+        description: Latest container status.
+      - name: LAST_RECORDED_AT
+        description: Timestamp of the latest reading.
+      - name: TEMPERATURE
+        description: Temperature of the latest reading.
+      - name: HUMIDITY
+        description: Humidity of the latest reading.
+      - name: VIBRATION
+        description: Vibration of the latest reading.
+      - name: BASE_SHELF_HOURS
+        description: Starting shelf life in hours.
+      - name: SHELF_HOURS_CONSUMED
+        description: Shelf hours already burned.
+      - name: TIME_TO_SPOILAGE_HOURS
+        description: Hours of shelf life still left.
+      - name: MARKET_KEY
+        description: Uppercased candidate market.
+      - name: MARKET_NAME
+        description: Display name of the candidate market.
+        tests: [not_null]
+      - name: DISTANCE_KM
+        description: Road kilometres from the origin to the candidate.
+        tests: [not_null]
+      - name: HOURS_TO_MARKET
+        description: Travel time at 45 km/h.
+      - name: ORIGIN_PRICE_PER_KG
+        description: Latest price per kilogram in the origin market.
+      - name: MARKET_PRICE_PER_KG
+        description: Latest price per kilogram in the candidate market.
+      - name: CURRENCY
+        description: Price currency.
+      - name: TRUCK_SPEED_KMH
+        description: Assumed truck speed. Fixed at 45 km/h.
+      - name: FREIGHT_INR_PER_KG_KM
+        description: Freight rate. Fixed at 0.02 INR per kg per km.
+      - name: ARBITRAGE_MARGIN_PER_KG
+        description: Candidate price minus origin price minus freight.
+        tests: [not_null]
+      - name: IS_REACHABLE
+        description: True when travel time is within the remaining shelf life.
+        tests: [not_null]
+
+  - name: mart_spoilage_arbitrage
+    description: >
+      Final spoilage-arbitrage decision, one row per container. On Snowflake
+      it is clustered by STATUS, CONTAINER_ID. The recommendation is the
+      reachable market with the highest margin. Safe containers stay on
+      MONITOR and are not given a reroute. At-risk rows are also published
+      in mv_at_risk_reroutes.
+    columns:
+      - name: CONTAINER_ID
+        description: Container identifier. One row per container.
+        tests: [not_null, unique]
+      - name: COMMODITY
+        description: Commodity on the container.
+      - name: ORIGIN
+        description: Origin market.
+      - name: DESTINATION
+        description: Booked destination.
+      - name: ROUTE
+        description: Booked route.
+      - name: STATUS
+        description: Latest container status.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['SAFE', 'RISK', 'WARNING', 'UNKNOWN']
+      - name: IS_AT_RISK
+        description: True when the latest status is RISK.
+        tests: [not_null]
+      - name: LAST_RECORDED_AT
+        description: Timestamp of the latest reading.
+      - name: TEMPERATURE
+        description: Temperature of the latest reading.
+      - name: HUMIDITY
+        description: Humidity of the latest reading.
+      - name: VIBRATION
+        description: Vibration of the latest reading.
+      - name: BASE_SHELF_HOURS
+        description: Starting shelf life in hours.
+      - name: SHELF_HOURS_CONSUMED
+        description: Shelf hours already burned.
+      - name: TIME_TO_SPOILAGE_HOURS
+        description: Hours of shelf life still left.
+        tests: [not_null]
+      - name: ORIGIN_PRICE_PER_KG
+        description: Latest origin price per kilogram.
+      - name: DESTINATION_PRICE_PER_KG
+        description: Latest price per kilogram at the booked destination.
+      - name: DISTANCE_TO_DESTINATION_KM
+        description: Road kilometres from the origin to the booked destination.
+      - name: HOURS_TO_DESTINATION
+        description: Hours to the booked destination at 45 km/h.
+      - name: DESTINATION_MARGIN_PER_KG
+        description: Margin per kilogram if the container keeps its booked destination.
+      - name: DESTINATION_IS_REACHABLE
+        description: True when the booked destination is inside the remaining shelf life.
+      - name: RECOMMENDED_MARKET
+        description: Reachable market with the best margin. Null unless the container is at risk.
+      - name: DISTANCE_TO_RECOMMENDED_MARKET_KM
+        description: Road kilometres to the recommended market. Null unless the container is at risk.
+      - name: HOURS_TO_RECOMMENDED_MARKET
+        description: Hours to the recommended market. Null unless the container is at risk.
+      - name: RECOMMENDED_PRICE_PER_KG
+        description: Price per kilogram at the recommended market.
+      - name: ARBITRAGE_MARGIN_PER_KG
+        description: Margin per kilogram at the recommended market.
+      - name: MARGIN_GAIN_PER_KG
+        description: Recommended margin minus the booked-destination margin.
+      - name: RECOMMENDED_ACTION
+        description: MONITOR when the container is not at risk, KEEP when the best market is the booked destination, otherwise REROUTE.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['REROUTE', 'KEEP', 'MONITOR']
+      - name: CURRENCY
+        description: Price currency.
+        tests: [not_null]
+      - name: TRUCK_SPEED_KMH
+        description: Assumed truck speed. Fixed at 45 km/h.
+      - name: FREIGHT_INR_PER_KG_KM
+        description: Freight rate. Fixed at 0.02 INR per kg per km.

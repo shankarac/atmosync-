@@ -1,0 +1,105 @@
+name: dbt schedule
+
+on:
+  schedule:
+    - cron: "15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: dbt-schedule
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  dbt-schedule:
+    name: scheduled dbt build, monitor, and alert
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: atmosync_dbt
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+      SNOWFLAKE_PASSWORD: ${{ secrets.SNOWFLAKE_PASSWORD }}
+      SNOWFLAKE_WAREHOUSE: ${{ secrets.SNOWFLAKE_WAREHOUSE != '' && secrets.SNOWFLAKE_WAREHOUSE || 'COMPUTE_WH' }}
+      SNOWFLAKE_DATABASE: ATMOSYNC_DB
+      SNOWFLAKE_SCHEMA: ATMOSYNC_ANALYTICS
+      DBT_PROFILES_DIR: ${{ runner.temp }}/dbt
+      MAX_QUERY_SECONDS: "180"
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT != '' && secrets.SMTP_PORT || '587' }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      ALERT_EMAIL_FROM: ${{ secrets.ALERT_EMAIL_FROM }}
+      ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dbt
+        run: python -m pip install "dbt-snowflake>=1.8,<2"
+
+      - name: Require Snowflake credentials
+        run: |
+          test -n "$SNOWFLAKE_ACCOUNT" || { echo "Set the SNOWFLAKE_ACCOUNT secret."; exit 1; }
+          test -n "$SNOWFLAKE_USER" || { echo "Set the SNOWFLAKE_USER secret."; exit 1; }
+          test -n "$SNOWFLAKE_PASSWORD" || { echo "Set the SNOWFLAKE_PASSWORD secret."; exit 1; }
+
+      - name: Configure dbt profile
+        run: |
+          mkdir -p "$DBT_PROFILES_DIR"
+          cp ci/profiles.yml "$DBT_PROFILES_DIR/profiles.yml"
+
+      - name: Record schedule start
+        run: echo "CI_START=$(date -u +'%Y-%m-%d %H:%M:%S')" >> "$GITHUB_ENV"
+
+      - name: Run dbt
+        id: dbt-build
+        run: |
+          dbt deps
+          dbt build --select +mv_at_risk_reroutes +mv_route_sensor_history --target prod
+
+      - name: Generate dbt docs and lineage
+        if: success()
+        run: dbt docs generate --target prod
+
+      - name: Upload dbt docs
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbt-docs
+          path: |
+            atmosync_dbt/target/index.html
+            atmosync_dbt/target/manifest.json
+            atmosync_dbt/target/catalog.json
+          if-no-files-found: error
+
+      - name: Monitor query performance and warehouse cost
+        id: monitor
+        if: success()
+        run: python scripts/monitor_snowflake.py
+
+      - name: Alert Member 5
+        if: always() && steps.dbt-build.outcome != 'skipped'
+        working-directory: ${{ github.workspace }}
+        env:
+          DBT_RESULT: ${{ steps.dbt-build.outcome }}
+          MONITOR_RESULT: ${{ steps.monitor.outcome }}
+        run: python orchestration/notify.py
+
+      - name: Upload dbt logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbt-schedule-logs
+          path: atmosync_dbt/logs
+          if-no-files-found: ignore
